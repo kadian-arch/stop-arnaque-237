@@ -507,6 +507,8 @@ def leak_scan(out: Path) -> list:
         for n, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
             for m in LEAKS["private_file"].finditer(line):  # before links are blanked below
                 hits.append(f"{f.name}:{n} private_file: {m.group(0)}")
+            if A.INVISIBLE.search(line):  # hidden characters can split a number past the rules below
+                hits.append(f"{f.name}:{n} invisible: U+{ord(A.INVISIBLE.search(line).group(0)):04X}")
             # dates, times and our own pseudonym codes are digits but not personal data
             line = re.sub(r"\d{4}-\d{2}-\d{2}(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?", "DATE", line)
             line = re.sub(r"(?i)h(?:tt|xx)ps?://[^\s\",|]+", "URL", line)  # article ids in source links

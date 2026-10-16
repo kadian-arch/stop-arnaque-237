@@ -96,6 +96,8 @@ class LeakScan(unittest.TestCase):
         # an all-digit code reads like a real number, so it must never pass
         (d / "bad.jsonl").write_text('{"t": "[PHONE:654-361321]"}\n', encoding="utf-8")
         self.assertIn("phone_code:", {h.split()[1] for h in leak_scan(d)})
+        (d / "bad.jsonl").write_text('{"t": "o\U000E0138ffic\U000E015Diel"}\n', encoding="utf-8")
+        self.assertIn("invisible:", {h.split()[1] for h in leak_scan(d)})
 
 
 class Names(unittest.TestCase):
@@ -145,6 +147,21 @@ class IdsLinksEmails(unittest.TestCase):
     def test_amounts_kept(self):
         t = "Pay 25,000 FCFA for the concours list"
         self.assertEqual(A.anonymize_text(t), t)
+
+    def test_invisible_characters_removed(self):
+        # variation selectors between letters, as in a real investment scam (text invented)
+        t = "L\U000E010Ean\U000E011Fcement o\U000E0138ff\U000E015Dic︅iel"
+        self.assertEqual(A.anonymize_text(t), "Lancement officiel")
+
+    def test_invisible_characters_cannot_hide_a_phone(self):
+        t = "Call 6​77\U000E0101 12 3️4 56 now"
+        out = A.anonymize_text(t)
+        self.assertNotRegex(out, r"\d{2}\s?\d{2}\s?\d{2}")
+        self.assertIn("[PHONE:677-", out)
+        self.assertEqual(len(A.extract_phones(t)), 1)
+
+    def test_emoji_selector_kept(self):
+        self.assertEqual(A.anonymize_text("Bravo ❤️"), "Bravo ❤️")
 
     def test_empty(self):
         self.assertIsNone(A.anonymize_text(None))

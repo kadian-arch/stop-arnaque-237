@@ -92,10 +92,21 @@ def phone_token(raw: str) -> str:
     return f"[PHONE:intl-{_code(d)}]"
 
 
+# Invisible characters scammers slip between letters to dodge filters ("L\U000E010Ean\U000E011Fc..."):
+# variation selectors, tag characters, zero-width spaces/joiners, soft hyphen, BOM.
+# They would also split a phone number so the masks below miss it, so they go first.
+# U+FE0F is kept after a symbol (it turns emoji on) and dropped after a letter or digit.
+INVISIBLE = re.compile(r"[\U000E0000-\U000E007F\U000E0100-\U000E01EF\uFE00-\uFE0E\u200B-\u200F\u2060-\u2064\uFEFF\u00AD]|(?<=\w)\uFE0F")
+
+
+def strip_invisible(text: str) -> str:
+    return INVISIBLE.sub("", text) if text else text
+
+
 def extract_phones(text: str) -> list:
     """Pseudonyms of every phone in the text (for the sender/linkage columns)."""
     out = []
-    for m in CM_PHONE.finditer(text or ""):
+    for m in CM_PHONE.finditer(strip_invisible(text or "")):
         d = normalize_cm(m.group(0))
         if d:
             out.append(pseudonym(d))
@@ -213,7 +224,7 @@ def anonymize_text(text, cue_names: bool = True):
     there hits product names like "Yamo Class"."""
     if not text:
         return text
-    t = str(text)
+    t = strip_invisible(str(text))
     t = TXN_LABELED.sub(lambda m: m.group(1) + "[TXN_ID]", t)
     t = scrub_names(t, cue_names)      # before phones: the name cue uses the phone as anchor
     t = INTL_PHONE.sub(lambda m: phone_token(m.group(0)), t)
