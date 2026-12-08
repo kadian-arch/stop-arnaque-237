@@ -19,7 +19,7 @@ V = {  # allowed values (lists may be empty; None is always allowed)
     "text_origin": ["pasted", "screenshot", "reviewed", "retold"], "message_kind": GENUINE_KINDS,
     "operator": ["mtn", "orange", "camtel", "nexttel", "bank", "government", "online_service", "partner_brand", "unknown"],
     "line_type": ["consumer", "merchant_agent", "unknown"], "label": ["scam", "not_scam"],
-    "text_type": ["verbatim", "retold"], "split": ["train", "test"],
+    "text_type": ["verbatim", "retold", "receipt"], "split": ["train", "test"],
     "origin": ["report", "public_alert", "social_post", "contributed"],
 }
 
@@ -32,7 +32,7 @@ DOC = {
         "multi_scam": "True when the person ticked 4 or more kinds, so the labels describe their experience rather than this one message.",
         "language": "Language of the text: en, fr, pidgin, mixed.",
         "channel": "How it arrived: sms, whatsapp, phone_call, social_media...",
-        "text_type": "verbatim: the message itself. retold: the person's own account of a call or chat, often quoting the scammer.",
+        "text_type": "verbatim: the message itself. retold: the person's own account of a call or chat, often quoting the scammer. receipt: the operator's receipt for money the person already sent to the scammer; it proves the loss but is not a message the scammer wrote.",
         "origin": "report (sent to us by the person), public_alert (fact-checkers, institutions, news), social_post (public Facebook/Instagram post), contributed (genuine message shared by its receiver).",
         "split": "Suggested train/test split (80/20). Messages with the same wording are always in the same split, so a model is never tested on a copy of what it trained on.",
     },

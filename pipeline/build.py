@@ -386,6 +386,17 @@ def _split(text):
     return "test" if int(hashlib.sha1(template(text).encode()).hexdigest(), 16) % 10 < 2 else "train"
 
 
+# the operator's receipt for money the person already sent ("You have transferred 650 XAF to ..."): proof that a scam
+# took money, not a message the scammer wrote. Fake credit notices ("you have received") are the scam itself and stay verbatim
+SENT_RECEIPT = re.compile(r"(?i)\b(you have (?:transferred|sent|paid)|vous avez (?:transf[ée]r[ée]|envoy[ée]|pay[ée])|successful transfer of|transfert r[ée]ussi)\b")
+RECEIVED = re.compile(r"(?i)\b(you have (?:just )?received|vous avez re[çc]u|vous venez de recevoir)\b")
+BALANCE = re.compile(r"(?i)\b(new balance|nouveau solde|balance|solde)\b")
+
+
+def victim_receipt(text: str) -> bool:
+    return bool(SENT_RECEIPT.search(text) and BALANCE.search(text) and not RECEIVED.search(text))
+
+
 def build_messages(reports, alerts, genuine):
     """The main table: every message we hold, scam or not, one row each, ready for a classifier."""
     rows = []
@@ -396,7 +407,7 @@ def build_messages(reports, alerts, genuine):
         if text:
             rows.append({"id": r["id"], "text": text, "label": "scam", "scam_types": r["scam_types"],
                          "multi_scam": r["multi_scam"], "language": lang.detect(text), "channel": r["channel"],
-                         "text_type": "retold" if retold else "verbatim", "origin": "report"})
+                         "text_type": "retold" if retold else ("receipt" if victim_receipt(text) else "verbatim"), "origin": "report"})
     for a in alerts:
         if a["example_message"]:
             rows.append({"id": a["id"], "text": a["example_message"], "label": "scam", "scam_types": a["scam_types"],
