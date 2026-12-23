@@ -100,7 +100,7 @@ Some alerts come from public Facebook and Instagram posts where people shared a 
 
 > Kum, D. A. (2026). *Stop Arnaque 237: Cameroon Scam Reports Dataset* (Version 2.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.23287617
 
-This DOI always resolves to the latest version. Each version also has its own DOI, listed on the Zenodo page (version 1.0: https://doi.org/10.5281/zenodo.23287618). GitHub's "Cite this repository" button (right side of the repository page) gives the citation in BibTeX and APA.
+This DOI always resolves to the latest version. Each version also has its own DOI, listed on the Zenodo page (version 1.0: https://doi.org/10.5281/zenodo.23287618; version 2.0: https://doi.org/10.5281/zenodo.25572674). GitHub's "Cite this repository" button (right side of the repository page) gives the citation in BibTeX and APA.
 
 ## Licence
 

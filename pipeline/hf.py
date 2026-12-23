@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 CONCEPT_DOI = "10.5281/zenodo.23287617"  # all versions, always the latest
-DOIS = {"v1.0": "10.5281/zenodo.23287618"}  # add a version once Zenodo has given it one; until then the card cites CONCEPT_DOI
+DOIS = {"v1.0": "10.5281/zenodo.23287618", "v2.0": "10.5281/zenodo.25572674"}  # add a version once Zenodo has given it one; until then the card cites CONCEPT_DOI
 REPO = "https://github.com/kadian-arch/stop-arnaque-237"
 
 CARD = """---
