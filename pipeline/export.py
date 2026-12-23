@@ -60,7 +60,7 @@ def workbook(path: Path, version: str, tables: dict, fields: dict, stats: dict):
         ("", False),
         ("Licence: CC BY 4.0. Credit: Stop Arnaque 237: Cameroon Scam Reports Dataset, https://github.com/kadian-arch/stop-arnaque-237", False),
         ("Contact and removal requests: groundtruth.cm@gmail.com", False),
-        ("Full documentation: DATASHEET.md in the repository.", False),
+        ("Full documentation: DATASHEET.md, LABELLING.md and CHANGELOG.md in the repository.", False),
     ]
     for text, bold in lines:
         ws.append([text])
@@ -71,15 +71,18 @@ def workbook(path: Path, version: str, tables: dict, fields: dict, stats: dict):
     for name, rows in tables.items():
         _sheet(wb, name, fields[name], rows)
 
+    from .schema import published, column_type
+    PV = published(tables)  # the kinds this release holds, as in data_dictionary.csv
     dd = wb.create_sheet("data_dictionary")
-    dd.append(["table", "column", "meaning", "allowed values"])
+    dd.append(["table", "no", "column", "type", "meaning", "allowed values"])
     for c in dd[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor=NAVY)
     for name in tables:
-        for f in fields[name]:
-            dd.append([name, f, DOC.get(name, {}).get(f, ""), ", ".join(V[f]) if f in V else ""])
-    for col, w in zip("ABCD", (18, 22, 90, 60)):
+        for i, f in enumerate(fields[name], 1):
+            dd.append([name, i, f, column_type(f, [r.get(f) for r in tables[name] if isinstance(r, dict)]),
+                       DOC.get(name, {}).get(f, ""), ", ".join(PV[f]) if f in PV else ""])
+    for col, w in zip("ABCDEF", (18, 6, 22, 16, 90, 60)):
         dd.column_dimensions[col].width = w
     for row in dd.iter_rows(min_row=2):
         dd.row_dimensions[row[0].row].height = ROW_HEIGHT

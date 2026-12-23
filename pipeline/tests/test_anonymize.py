@@ -1,5 +1,7 @@
 import re
+import tempfile
 import unittest
+from pathlib import Path
 
 from pipeline import anonymize as A
 
@@ -7,6 +9,12 @@ from pipeline import anonymize as A
 
 
 class Phones(unittest.TestCase):
+
+    def test_title_case_headline_is_not_a_name(self):
+        from pipeline import anonymize as A
+        self.assertEqual(A.anonymize_text("Need to Locate Someone or Recover a Lost Phone?"), "Need to Locate Someone or Recover a Lost Phone?")
+        self.assertIn("[NAME]", A.anonymize_text("Please send it to John Mbah today"))
+        self.assertIn("[NAME]", A.anonymize_text("Transfer To John Mbah"))
     def test_formats_map_to_same_pseudonym(self):
         forms = ["677123456", "677 12 34 56", "6 77 12 34 56", "+237 677 12 34 56",
                  "00237677123456", "237677123456", "677.12.34.56", "677-12-34-56"]
@@ -148,6 +156,25 @@ class IdsLinksEmails(unittest.TestCase):
         t = "Pay 25,000 FCFA for the concours list"
         self.assertEqual(A.anonymize_text(t), t)
 
+    def test_an_organisation_after_an_article_is_not_a_person(self):
+        self.assertEqual(A.anonymize_text("recrutement au sein de LA SONARA\nSous réserve de la liste"), "recrutement au sein de LA SONARA\nSous réserve de la liste")
+        self.assertIn("[NAME]", A.anonymize_text("un message de PAUL ATANGA"))
+
+    def test_an_amount_field_is_never_a_leak_but_the_same_digits_elsewhere_are(self):
+        from pipeline.build import leak_scan
+        d = Path(tempfile.mkdtemp())
+        (d / "a.jsonl").write_text('{"amount_requested_fcfa": 30000000, "summary": "paid 30 million"}\n', encoding="utf-8")
+        (d / "a.csv").write_text("id,amount_requested_fcfa,summary\nA-1,30000000,ok\n", encoding="utf-8")
+        self.assertEqual(leak_scan(d), [])
+        (d / "b.csv").write_text("id,summary\nA-2,call 30000000\n", encoding="utf-8")
+        self.assertIn("long_number:", {h.split()[1] for h in leak_scan(d)})
+
+    def test_an_amount_in_francs_is_not_a_long_number(self):
+        from pipeline.build import LEAKS
+        self.assertIsNone(LEAKS["long_number"].search("GAGNEZ 245.000.000 F CASH"))
+        self.assertIsNotNone(LEAKS["long_number"].search("compte 245.000.000.12 Fin"))
+        self.assertIsNotNone(LEAKS["long_number"].search("id 24500000012"))
+
     def test_invisible_characters_removed(self):
         # variation selectors between letters, as in a real investment scam (text invented)
         t = "L\U000E010Ean\U000E011Fcement o\U000E0138ff\U000E015Dic︅iel"
@@ -168,5 +195,17 @@ class IdsLinksEmails(unittest.TestCase):
         self.assertEqual(A.anonymize_text(""), "")
 
 
+class ReceiptNames(unittest.TestCase):
+    def test_receipt_names_are_masked_without_a_hand_list(self):
+        t = A.anonymize_text("You have withdrawn 3100 XAF from your mobile money account at JOHN NDIP MBAH on 2026-12-22 15:11:08.", cue_names=False)
+        self.assertNotIn("MBAH", t)
+        self.assertIn("[NAME]", t)
+
+    def test_a_service_name_in_a_receipt_stays(self):
+        t = A.anonymize_text("A transaction of 250 XAF by MTNC BUNDLES_FORFAITS (MTN_Bundles) completed", cue_names=False)
+        self.assertIn("BUNDLES_FORFAITS", t)
+
+
 if __name__ == "__main__":
     unittest.main()
+

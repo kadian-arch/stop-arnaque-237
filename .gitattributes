@@ -1,0 +1,2 @@
+# released files are published byte for byte, so SHA256SUMS.txt stays true after a checkout
+data/** -text

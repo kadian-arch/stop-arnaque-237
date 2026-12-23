@@ -3,7 +3,9 @@ python -m pipeline test
 python -m pipeline pull     (form submissions straight from Tally; needs TALLY_API_KEY in .env)
 python -m pipeline taxonomy (rewrite TAXONOMY.md from the code)
 python -m pipeline publish v1.0  (copy a checked release into data/, the folder that is committed)
-python -m pipeline huggingface v1.0  (dataset card + train/test files in release/hf/ for Hugging Face)"""
+python -m pipeline huggingface v1.0  (dataset card + train/test files in release/hf/ for Hugging Face)
+python -m pipeline annotate-sheet v2.0 --name A  (blank sheet for blind second labels)
+python -m pipeline annotate-score v2.0  (agreement between the filled sheets and the dataset)"""
 import argparse
 import json
 import sys
@@ -25,6 +27,10 @@ def main():
     hb = sub.add_parser("huggingface", help="release/<version>/ -> release/hf/ (dataset card + train/test files)")
     hb.add_argument("version")
     hb.add_argument("--repo-id", default="kadian-arch/stop-arnaque-237", help="the Hugging Face dataset id, owner/name")
+    an = sub.add_parser("annotate-sheet", help="blank workbook for blind second labels")
+    an.add_argument("version")
+    an.add_argument("--name", required=True, help="short name of the person, used in the file name only")
+    sub.add_parser("annotate-score", help="agreement of the filled sheets -> annotations/").add_argument("version")
     a = p.parse_args()
 
     if a.cmd == "test":
@@ -42,6 +48,12 @@ def main():
     if a.cmd == "huggingface":
         from .hf import build_hf
         print(build_hf(Path(__file__).resolve().parent.parent, a.version, a.repo_id))
+        return
+
+    if a.cmd.startswith("annotate"):
+        from .annotate import make_sheet, score
+        root = Path(__file__).resolve().parent.parent
+        print(make_sheet(root, a.version, a.name) if a.cmd == "annotate-sheet" else json.dumps(score(root, a.version), indent=2))
         return
 
     if a.cmd == "publish":

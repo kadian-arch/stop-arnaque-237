@@ -1,0 +1,33 @@
+﻿id,label,scam_types,message_text,message_language,written_by,source_url,month
+E-f9eaab98,scam,account_blocked|credential_request,Votre compte Orange Money va etre bloque. Envoyez votre code PIN au [NUMBER] pour debloquer sinon on coupe ca aujourdhui,fr,contributor,,2026-12
+E-7b3efbc8,scam,fake_prize_promo|advance_fee,"Bjr c est MTN, tu as gagne 500 000 frs pour la promo. Envoie 10 000 frs pour les frais de retrait vite vite",fr,contributor,,2026-12
+E-93200e8b,scam,family_emergency,"Salut c'est moi ton cousin de Douala, j ai change de numero. J ai un pb urgent, envoie moi 25 000 frs par MoMo, je te rembourse demain",fr,contributor,,2026-12
+E-6b8a70b4,scam,fake_scholarship_visa|fake_job|advance_fee,"Felicitations [NAME] tu as ete selectionne pour un travail au Canada. Paye 100k pour ton dossier, on t envoie le visa apres",fr,contributor,,2026-12
+E-1846a1e2,scam,family_emergency,"Allo c est maman, j ai perdu mon tel, envoie moi 15 000 frs au numero ci, c est urgent, ne dis a personne",fr,contributor,,2026-12
+E-77b271fc,scam,account_blocked|credential_request|phishing_link,"Cher client, ton forfait va expirer. Clique ici pour renouveler et donne ton code MoMo sinon tu perds ton numero",fr,contributor,,2026-12
+E-82092d4b,scam,wrong_number_reversal,"J ai envoye 50 000 frs par erreur sur ton numero, stp renvoie ca vite, c est l argent de l hopital pour mon enfant",fr,contributor,,2026-12
+E-acb86e0b,scam,fake_prize_promo|advance_fee|credential_request,"Tu as gagne a la loterie, 2 millions. Pour recevoir, envoie d abord 20 000 frs pour les frais et ton code de confirmation",fr,contributor,,2026-12
+E-c3647883,scam,official_impersonation,"Votre compteur va etre coupe. Payez 30 000 frs maintenant sur ce numero pour eviter la coupure, envoyez le recu",fr,contributor,,2026-12
+E-3aa13169,scam,fake_agent_support|credential_request,"Bjr je suis de la banque, ton compte a un probleme. Donne moi ton code OTP qu on vient de t envoyer pour regler ca",fr,contributor,,2026-12
+E-4701cace,not_scam,,"Ma fille tu es arrivee? Achete le pain en venant, et le sel aussi. On mange a 19h",fr,contributor,,2026-12
+E-48d003df,not_scam,,"Je suis bien arrive a Buea, la route etait longue mais ca va. Tu as mange?",fr,contributor,,2026-12
+E-9a086334,not_scam,,"Bonjour, la reunion des parents c est samedi a 10h. Merci de venir avec le carnet de l eleve",fr,contributor,,2026-12
+E-c9af4251,not_scam,,"Tu viens dimanche? On fait le ndole chez nous, amene les plantains si tu peux",fr,contributor,,2026-12
+E-6a6644d0,not_scam,,Vous avez recu 10 000 frs de [NUMBER]. Votre solde est de 25 000 frs. Ref: [TXN_ID],fr,contributor,,2026-12
+E-068955f5,not_scam,,"Ma chere, j ai oublie mes cles. Tu peux passer me les donner avant 17h? Merci beaucoup",fr,contributor,,2026-12
+E-3634cbb3,not_scam,,Votre forfait de 500Mo expire demain. Composez *123# pour renouveler,fr,contributor,,2026-12
+E-2323760f,not_scam,,"On se voit a 14h a la gare? J ai deja le ticket, ne t inquiete pas pour ca",fr,contributor,,2026-12
+E-82b3b890,not_scam,,"Bonjour, le loyer de ce mois c est 50 000 frs, vous pouvez payer avant vendredi svp",fr,contributor,,2026-12
+E-11728c53,not_scam,,"J ai fini les cours, je rentre a 18h. Tu veux que je prenne quoi au marche?",fr,contributor,,2026-12
+E-44aa15da,scam,fake_prize_promo|advance_fee,Félicitations ! Vous avez gagné 5 000 000 FCFA à la loterie MTN. Envoyez 25 000 FCFA de frais de dossier au [NUMBER].,fr,awareness_page,https://cirt.cm/mefiez-vous-du-phishing-et-des-arnaques-en-ligne/,
+E-1396ac95,scam,fake_prize_promo|phishing_link,Offre spéciale Orange : 100 Go gratuits pendant 1 an ! Cliquez sur ce lien et entrez vos identifiants.,fr,awareness_page,https://cirt.cm/mefiez-vous-du-phishing-et-des-arnaques-en-ligne/,
+E-79132a0f,scam,account_blocked|phishing_link,Votre compte BEAC/BICEC sera bloqué dans 24h. Connectez-vous immédiatement via ce lien pour vérifier votre identité.,fr,awareness_page,https://cirt.cm/mefiez-vous-du-phishing-et-des-arnaques-en-ligne/,
+E-2fbad9a5,scam,fake_agent_support|credential_request,"Bonjour, je suis agent MTN Mobile Money. Votre compte présente une anomalie. Donnez-moi votre code PIN pour la correction.",fr,awareness_page,https://cirt.cm/mefiez-vous-du-phishing-et-des-arnaques-en-ligne/,
+E-10c1d5ba,scam,fake_prize_promo,Félicitations ! Votre numéro a été tiré au sort. Vous avez gagné 500 000 FCFA.,fr,awareness_page,https://innovmedias.com/tout-savoir-sur-les-arnaques-par-sms-et-via-les-appels-telephoniques,
+E-52525e26,scam,wrong_number_reversal,"Mon frère, pardon, j'ai envoyé l'argent par erreur. Renvoie-moi vite, ma mère est à l'hôpital.",fr,awareness_page,https://innovmedias.com/tout-savoir-sur-les-arnaques-par-sms-et-via-les-appels-telephoniques,
+E-2f149d9c,scam,hacked_account_money|family_emergency,"Urgent, j'ai un problème, peux-tu m'envoyer 30 000 FCFA ? Je rembourse ce soir.",fr,awareness_page,https://innovmedias.com/tout-savoir-sur-les-arnaques-par-sms-et-via-les-appels-telephoniques,
+E-f9015a9d,scam,fake_scholarship_visa|advance_fee,"Congratulations [NAME] your scholarship don approve, abeg pay registration fee first before we send the money",pidgin,contributor,,2026-11
+E-c9715dd1,scam,fake_agent_support|credential_request,"Hello na bank customer service, your transfer get problem, send your ATM PIN make we process your refund sharp sharp",pidgin,contributor,,2026-11
+E-087194cd,scam,hacked_account_money|credential_request,"Abeg your WhatsApp account go close today, send the verification code make we help you recover am",pidgin,contributor,,2026-11
+E-b0f2f6c7,scam,fake_seller_delivery|advance_fee,"[NAME] your concert ticket don ready, pay the confirmation fee now before the offer expire",pidgin,contributor,,2026-11
+E-e84824c3,scam,advance_fee,"We dey collect money for flood victims, send 5000 francs to this personal bank account now to receive your donation receipt",pidgin,contributor,,2026-11

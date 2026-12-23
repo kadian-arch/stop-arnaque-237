@@ -15,6 +15,10 @@ Thanks for helping. The easiest way to contribute is to **report a scam** throug
 
 Nobody pushes straight to `main`.
 
+## Labels
+
+Labels follow [LABELLING.md](LABELLING.md). If you think one is wrong, open an issue with the message id and the reason.
+
 ## Never commit
 
 - anything from `raw/` (reports, screenshots, contributed messages)

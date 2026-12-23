@@ -94,6 +94,21 @@ class EndToEnd(unittest.TestCase):
             self.assertIn(m["origin"], ("report", "public_alert", "social_post", "contributed"))
         self.assertTrue((self.out / "data_dictionary.csv").exists())
 
+    def test_dictionary_numbers_and_types_every_column(self):
+        import csv
+        rows = list(csv.DictReader(open(self.out / "data_dictionary.csv", encoding="utf-8-sig")))
+        self.assertEqual(list(rows[0]), ["file", "no", "column", "type", "meaning", "allowed values"])
+        for r in rows:
+            self.assertTrue(r["type"], r)
+        by_file = {}
+        for r in rows:
+            by_file.setdefault(r["file"], []).append(int(r["no"]))
+        for nums in by_file.values():
+            self.assertEqual(nums, list(range(1, len(nums) + 1)))
+        msg = {r["column"]: r["type"] for r in rows if r["file"] == "messages"}
+        self.assertEqual(msg["label"], "category")
+        self.assertEqual(msg["scam_types"], "list of codes")
+
     def test_no_internal_columns(self):
         rep = self.rows("reports.jsonl")[0]
         for internal in ("would_use_tool", "attachment_kinds", "has_screenshot", "screenshot_text", "record_type"):

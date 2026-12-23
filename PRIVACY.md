@@ -1,6 +1,6 @@
 # Stop Arnaque 237: Privacy notice
 
-Last updated: 06/10/2026
+Last updated: 13/12/2026
 
 ## Who runs this
 Stop Arnaque 237 is an independent project by Donalsien A., a cybersecurity engineer in Buea, Cameroon.
@@ -32,6 +32,10 @@ Only anonymized reports, as an open dataset under the Creative Commons Attributi
 ## Other sources in the dataset
 - **Public social media posts** where people shared a scam they received: we keep only the scam message itself and our own summary. No link, no poster name and none of the poster's own words.
 - **Genuine operator messages** from the phones of our team and people close to it, shared with their agreement. Names, numbers, account numbers and codes are removed.
+- **Official notices** published by operators, banks, companies and ministries, with a link to the source.
+- **Examples** written by contributors to show what a scam or an everyday message looks like.
+
+People who help check our labels only ever see the anonymized text.
 
 ## Your choices
 - Everything except the two consent boxes is optional.
@@ -43,7 +47,7 @@ Only anonymized reports, as an open dataset under the Creative Commons Attributi
 
 # Stop Arnaque 237 : Politique de confidentialité
 
-Dernière mise à jour : 06/10/2026
+Dernière mise à jour : 13/12/2026
 
 **Qui sommes-nous :** un projet indépendant de Donalsien A., ingénieur en cybersécurité à Buea. Contact : groundtruth.cm@gmail.com
 
@@ -65,7 +69,7 @@ Dernière mise à jour : 06/10/2026
 
 **Publication :** uniquement les signalements anonymisés, en données ouvertes sous licence CC BY 4.0.
 
-**Autres sources :** des publications publiques Facebook et Instagram où des personnes montrent une arnaque reçue (nous gardons seulement le message de l'arnaque et notre propre résumé, sans lien, sans nom et sans les mots de l'auteur), et de vrais messages d'opérateurs partagés par notre équipe et ses proches, avec leur accord, sans noms, numéros ni codes.
+**Autres sources :** des publications publiques Facebook et Instagram où des personnes montrent une arnaque reçue (nous gardons seulement le message de l'arnaque et notre propre résumé, sans lien, sans nom et sans les mots de l'auteur), et de vrais messages d'opérateurs partagés par notre équipe et ses proches, avec leur accord, sans noms, numéros ni codes. Nous ajoutons aussi des avis officiels avec leur lien et des exemples écrits par des contributeurs. Les personnes qui vérifient nos étiquettes ne voient que le texte anonymisé.
 
 **Vos choix :**
 - Tout est facultatif sauf les deux cases de consentement.

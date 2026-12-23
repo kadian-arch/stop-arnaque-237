@@ -6,14 +6,14 @@ abstract: >-
   An open, anonymized dataset of scams reported in Cameroon: scam messages, calls
   and schemes reported by people through a bilingual form, public scam alerts from
   fact-checkers, institutions, news sites and public social media posts, a table of
-  pseudonymized scammer numbers, and genuine operator messages for comparison.
+  pseudonymized scammer numbers, and genuine operator messages and official notices for comparison.
 authors:
   - family-names: Kum
     given-names: Donalsien Akwo
     email: groundtruth.cm@gmail.com
-version: "1.0"
-date-released: 2026-10-10
-doi: 10.5281/zenodo.23287618
+version: "2.0"
+date-released: 2026-12-23
+doi: 10.5281/zenodo.23287617
 identifiers:
   - type: doi
     value: 10.5281/zenodo.23287617

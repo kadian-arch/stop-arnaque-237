@@ -4,17 +4,20 @@
 
 Inputs (all private, under raw/):
   raw/tally_exports/*.csv             form submissions, exported from Tally
-  raw/web/curated_public_alerts.jsonl  facts extracted from public alerts
-  raw/genuine/*.txt                    genuine operator messages contributed by people (not scams)
+  raw/web/*.jsonl                      facts extracted from public alerts
+  raw/genuine/*.txt, *.jsonl           genuine messages contributed by people, and official notices (not scams)
+  raw/direct/*.jsonl                   scam messages given to the project without the form
+  raw/examples/*.jsonl                 messages written to illustrate a scam (never received by anyone)
   raw/screenshots/                     downloaded report screenshots (filled automatically)
   raw/review_overrides.jsonl           manual corrections after review (optional)
 
 Outputs:
-  release/<version>/reports.jsonl|csv, public_alerts.jsonl|csv, genuine_messages.jsonl|csv, scam_numbers.csv, stats.json
+  release/<version>/messages.*, details/*.*, data_dictionary.csv, stats.json, SHA256SUMS.txt
   raw/review_queue.csv                 what needs a human look before release (private)
   raw/report_subscribers.txt           emails asking for the public report (private, never released)
 """
 import csv
+import io
 import hashlib
 import hmac
 import json
@@ -29,7 +32,9 @@ from . import lang
 from . import taxonomy as T
 from .ingest_form import read_tally_csv, missing_columns
 from .genuine import build_genuine, template, FIELDS as GENUINE_FIELDS
+from .intake import build_direct, build_examples, EXAMPLE_FIELDS
 from .schema import validate, coverage
+from .splits import assign, changes, save_history
 from .export import workbook, parquet
 
 TARGET_PER_TYPE = 5  # release floor: real messages per scam type (not a cap)
@@ -63,7 +68,7 @@ RELEASE = ROOT / "release"
 EVERYDAY_MOMO = {"wrong_number_reversal", "deposit_withdrawal_trap", "account_blocked", "credential_request", "sim_swap"}
 
 REPORT_FIELDS = [
-    "id", "submitted_month", "when", "channel", "scam_types", "multi_scam",
+    "id", "source", "submitted_month", "when", "channel", "scam_types", "multi_scam",
     "message_text", "text_origin", "message_language", "sender", "sender_type", "sender_phone_id",
     "phone_ids", "domains", "caller_claimed", "caller_asked", "call_language", "call_end", "call_description",
     "outcome", "amount_lost_fcfa", "payment_rails", "actions_after", "region", "extra_notes", "message_cluster",
@@ -332,10 +337,10 @@ def build_reports(log, with_screens=True):
 def build_alerts():
     # web alerts we curated, plus public Facebook posts the team screenshotted (no link kept, so we never point at the poster)
     lines = []
-    for f in (RAW / "web" / "curated_public_alerts.jsonl", RAW / "facebook" / "facebook_posts.jsonl"):
+    for f in sorted((RAW / "web").glob("*alerts*.jsonl")) + [RAW / "facebook" / "facebook_posts.jsonl"]:
         if f.exists():
             lines += f.read_text(encoding="utf-8").splitlines()
-    out = []
+    out = {}  # by id: an entry in a later file replaces the earlier one (a correction, or a quote added to a known alert)
     for line in lines:
         if not line.strip():
             continue
@@ -343,7 +348,7 @@ def build_alerts():
         phones = [A.pseudonym(A.normalize_cm(p)) for p in a.get("phones", []) if A.normalize_cm(p)]
         example = a.get("example_message")
         phones = list(dict.fromkeys(phones + A.extract_phones(example or "")))
-        out.append({
+        rec = {
             "id": "A-" + hashlib.sha1(((a.get("url") or a.get("file", "")) + a["title"]).encode()).hexdigest()[:8],
             "record_type": "public_alert",
             "source": a["src"],
@@ -361,8 +366,9 @@ def build_alerts():
             "phone_ids": phones,
             "domains": [A.defang(u) for u in a.get("extra_urls", []) if "gov.cm" not in u],
             "entities": a.get("entities", []),
-        })
-    return out
+        }
+        out[rec["id"]] = rec
+    return list(out.values())
 
 
 # ---------------- export ----------------
@@ -377,13 +383,9 @@ def _write(records, fields, base: Path):
             w.writerow({k: ("|".join(map(str, v)) if isinstance(v, list) else v) for k, v in ((k, r.get(k)) for k in fields)})
 
 
-MESSAGE_FIELDS = ["id", "text", "label", "scam_types", "multi_scam", "language", "channel", "text_type", "origin", "split"]
+MESSAGE_FIELDS = ["id", "text", "label", "scam_types", "multi_scam", "language", "channel", "text_type", "origin", "month",
+                  "wording_group", "split", "added_in"]
 MAX_SAME_WORDING = 3
-
-
-def _split(text):
-    # stable 80/20 split keyed on the wording, so near-copies never straddle train and test
-    return "test" if int(hashlib.sha1(template(text).encode()).hexdigest(), 16) % 10 < 2 else "train"
 
 
 # the operator's receipt for money the person already sent ("You have transferred 650 XAF to ..."): proof that a scam
@@ -397,44 +399,53 @@ def victim_receipt(text: str) -> bool:
     return bool(SENT_RECEIPT.search(text) and BALANCE.search(text) and not RECEIVED.search(text))
 
 
-def build_messages(reports, alerts, genuine):
+def build_messages(reports, alerts, genuine, examples=(), version="dev"):
     """The main table: every message we hold, scam or not, one row each, ready for a classifier."""
     rows = []
     for r in reports:
         text, retold = r["message_text"], r["text_origin"] == "retold"
         if not text and r["call_description"] and len(r["call_description"]) >= 40:  # a call leaves no message, only the story
             text, retold = r["call_description"], True
+        if text and not retold and victim_receipt(text):  # stays in the reports table, where it proves the loss
+            continue
         if text:
             rows.append({"id": r["id"], "text": text, "label": "scam", "scam_types": r["scam_types"],
                          "multi_scam": r["multi_scam"], "language": lang.detect(text), "channel": r["channel"],
-                         "text_type": "retold" if retold else ("receipt" if victim_receipt(text) else "verbatim"), "origin": "report"})
+                         "text_type": "retold" if retold else "verbatim", "origin": "report", "month": r["submitted_month"]})
     for a in alerts:
         if a["example_message"]:
             rows.append({"id": a["id"], "text": a["example_message"], "label": "scam", "scam_types": a["scam_types"],
                          "multi_scam": False, "language": lang.detect(a["example_message"]),
                          "channel": (a["channels"] or [None])[0], "text_type": "verbatim",
-                         "origin": "social_post" if a["source"].endswith("_public_post") else "public_alert"})
+                         "origin": "social_post" if a["source"].endswith("_public_post") else "public_alert",
+                         "month": (a["date_published"] or "")[:7] or None})
     for g in genuine:
         rows.append({"id": g["id"], "text": g["message_text"], "label": "not_scam", "scam_types": [], "multi_scam": False,
-                     "language": g["message_language"], "channel": "sms", "text_type": "verbatim", "origin": "contributed"})
+                     "language": g["message_language"], "channel": g.get("channel") or "sms", "text_type": "verbatim",
+                     "origin": "public_notice" if g["source"] == "public_notice" else "contributed", "month": g.get("month")})
+    for e in examples:
+        rows.append({"id": e["id"], "text": e["message_text"], "label": e["label"], "scam_types": e["scam_types"], "multi_scam": False,
+                     "language": e["message_language"], "channel": None, "text_type": "example", "origin": "example", "month": e["month"]})
     kept, per_wording = [], Counter()
     for m in rows:  # genuine messages are already capped; this catches the same scam text quoted by many alerts
         k = (m["label"], template(m["text"]))
         per_wording[k] += 1
         if per_wording[k] <= MAX_SAME_WORDING:
-            m["split"] = _split(m["text"])
             kept.append(m)
-    return kept
+    return assign(kept, version)
 
 
 def data_dictionary(path, tables, fields):
-    from .schema import DOC, V
+    from .schema import DOC, published, column_type
+    V = published(tables)
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
-        w.writerow(["file", "column", "meaning", "allowed values"])
+        # numbered per file with a type, the way the UNSW-NB15 feature list is laid out
+        w.writerow(["file", "no", "column", "type", "meaning", "allowed values"])
         for name in tables:
-            for col in fields[name]:
-                w.writerow([name, col, DOC.get(name, {}).get(col, ""), ", ".join(V[col]) if col in V else ""])
+            for i, col in enumerate(fields[name], 1):
+                w.writerow([name, i, col, column_type(col, [r.get(col) for r in tables[name] if isinstance(r, dict)]),
+                            DOC.get(name, {}).get(col, ""), ", ".join(V[col]) if col in V else ""])
 
 
 def scam_numbers(reports, alerts):
@@ -498,7 +509,8 @@ LEAKS = {
     # paths into the private working folders
     "private_path": re.compile(r"(?<![\w.])(?:raw|_work)[/\\]\w"),
     # any number with 8+ digits (foreign phones, account numbers, IDs) unless it is an amount
-    "long_number": re.compile(r"(?<![\w:\-\[])\+?\(?\d(?:[ .\-()]{0,2}\d){7,}(?!\d)(?!\s*(?:f?cfa|xaf|francs?|frs|fr)\b)", re.I),
+    # ("159.000.000 F" is one: groups of three digits and the F of francs)
+    "long_number": re.compile(r"(?<![\w:\-\[])(?!\d{1,3}(?:[ .]\d{3}){2,}\s*f\b)\+?\(?\d(?:[ .\-()]{0,2}\d){7,}(?!\d)(?!\s*(?:f?cfa|xaf|francs?|frs|fr)\b)", re.I),
 }
 
 
@@ -508,6 +520,23 @@ PLACEHOLDER = re.compile(
     r"|je n'?ai (?:pas|plus)\b.*|j'ai (?:supprim|effac)\w*\b.*)\W*$")
 
 
+AMOUNT_FIELD = re.compile(r"amount|fcfa", re.I)
+
+
+def _scan_lines(f: Path) -> list:
+    """The file's lines with amount fields blanked: an amount is a number by design, never a phone or an ID.
+    Only the field named as an amount is spared; the same digits anywhere else are still checked."""
+    text = f.read_text(encoding="utf-8-sig")
+    if f.suffix == ".csv":
+        rows = list(csv.reader(io.StringIO(text)))
+        if not rows:
+            return []
+        keep = [i for i, h in enumerate(rows[0]) if not AMOUNT_FIELD.search(h)]
+        return [",".join(r[i] for i in keep if i < len(r)) for r in rows]
+    return [re.sub(r'"(\w*(?:amount|fcfa)\w*)"\s*:\s*-?\d+(?:\.\d+)?', r'"\1": AMOUNT', line, flags=re.I)
+            for line in text.splitlines()]
+
+
 def leak_scan(out: Path) -> list:
     """Last check on the written release: any raw mobile number, email or private
     upload link left over is a bug in anonymization, so the build fails."""
@@ -515,7 +544,7 @@ def leak_scan(out: Path) -> list:
     for f in sorted(out.rglob("*")):
         if f.suffix not in (".jsonl", ".csv", ".json"):
             continue
-        for n, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
+        for n, line in enumerate(_scan_lines(f), 1):
             for m in LEAKS["private_file"].finditer(line):  # before links are blanked below
                 hits.append(f"{f.name}:{n} private_file: {m.group(0)}")
             if A.INVISIBLE.search(line):  # hidden characters can split a number past the rules below
@@ -540,30 +569,50 @@ def leak_scan(out: Path) -> list:
     return hits
 
 
+def write_checksums(out: Path):
+    """SHA256SUMS.txt: one line per file, in the format `sha256sum -c` reads."""
+    lines = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(out).as_posix()}"
+             for f in sorted(out.rglob("*")) if f.is_file() and f.name != "SHA256SUMS.txt"]
+    (out / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def check_checksums(folder: Path) -> list:
+    bad = []
+    for line in (folder / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        f = folder / name
+        if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != digest:
+            bad.append(name)
+    return bad
+
+
 def build(version="dev", with_screens=True):
     SRC_SEEN.clear()
     log = []
     reports, review, subscribers, dropped, total = build_reports(log, with_screens)
+    reports += build_direct(RAW, {f: None for f in REPORT_FIELDS} | {f: [] for f in ("caller_asked", "payment_rails", "actions_after")}, _hid, _cluster)
     alerts = build_alerts()
     genuine = build_genuine(RAW, log)
+    examples = build_examples(RAW)
     out = RELEASE / version
     if out.exists():  # start clean so files from an older layout never linger
         for f in sorted(out.rglob("*"), reverse=True):
             f.unlink() if f.is_file() else f.rmdir()
     details = out / "details"
     details.mkdir(parents=True, exist_ok=True)
-    messages = build_messages(reports, alerts, genuine)
+    messages = build_messages(reports, alerts, genuine, examples, version)
     _write(messages, MESSAGE_FIELDS, out / "messages")
     _write(reports, REPORT_FIELDS, details / "reports")
     _write(alerts, ALERT_FIELDS, details / "public_alerts")
     _write(genuine, GENUINE_FIELDS, details / "genuine_messages")
+    _write(examples, EXAMPLE_FIELDS, details / "examples")
     nums = scam_numbers(reports, alerts)
     with open(details / "scam_numbers.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=["phone_id", "prefix", "times_reported", "times_in_alerts", "top_scam_types", "first_seen"])
         w.writeheader()
         w.writerows(nums)
-    tables = {"messages": messages, "reports": reports, "public_alerts": alerts, "genuine_messages": genuine, "scam_numbers": nums}
-    fields = {"messages": MESSAGE_FIELDS, "reports": REPORT_FIELDS, "public_alerts": ALERT_FIELDS, "genuine_messages": GENUINE_FIELDS,
+    tables = {"messages": messages, "reports": reports, "public_alerts": alerts, "genuine_messages": genuine, "examples": examples, "scam_numbers": nums}
+    fields = {"messages": MESSAGE_FIELDS, "reports": REPORT_FIELDS, "public_alerts": ALERT_FIELDS, "genuine_messages": GENUINE_FIELDS, "examples": EXAMPLE_FIELDS,
               "scam_numbers": ["phone_id", "prefix", "times_reported", "times_in_alerts", "top_scam_types", "first_seen"]}
     data_dictionary(out / "data_dictionary.csv", tables, fields)
     problems = validate(tables)
@@ -571,9 +620,13 @@ def build(version="dev", with_screens=True):
         raise RuntimeError("data does not match the schema:\n" + "\n".join(problems[:30]))
 
     st = stats(reports, alerts, dropped, total)
+    from .schema import published
+    st["scam_types_published"] = published(tables)["scam_types"]
     st["genuine_messages"] = {"unique": len(genuine), "message_kind": dict(Counter(g["message_kind"] for g in genuine).most_common())}
     st["messages"] = {"rows": len(messages), "label": dict(Counter(m["label"] for m in messages)),
-                      "split": dict(Counter(m["split"] for m in messages))}
+                      "split": dict(Counter(m["split"] for m in messages)), "origin": dict(Counter(m["origin"] for m in messages)),
+                      "language": dict(Counter(m["language"] for m in messages)), "added_in": dict(Counter(m["added_in"] for m in messages)),
+                      "wording_groups": len({m["wording_group"] for m in messages})}
     (out / "stats.json").write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
     leaks = leak_scan(out)
     if leaks:
@@ -585,7 +638,10 @@ def build(version="dev", with_screens=True):
     workbook(out / f"stop_arnaque_237_{version}.xlsx", version, tables, fields, st)
     for name, rows in tables.items():
         parquet((out if name == "messages" else details) / f"{name}.parquet", fields[name], rows)
+    write_checksums(out)
     write_coverage(coverage(reports, alerts), len(reports), len(genuine))  # internal only, never in the release
+
+    (ROOT / "_work" / "CHANGES.json").write_text(json.dumps(changes(messages), indent=1), encoding="utf-8")
 
     RAW.mkdir(exist_ok=True)
     with open(RAW / "review_queue.csv", "w", newline="", encoding="utf-8-sig") as f:
@@ -594,7 +650,7 @@ def build(version="dev", with_screens=True):
         w.writerows(review)
     if subscribers:
         (RAW / "report_subscribers.txt").write_text("\n".join(sorted(set(subscribers))), encoding="utf-8")
-    return {"out": str(out), "reports": len(reports), "alerts": len(alerts), "genuine": len(genuine), "numbers": len(nums),
+    return {"out": str(out), "reports": len(reports), "alerts": len(alerts), "genuine": len(genuine), "examples": len(examples), "messages": len(messages), "numbers": len(nums),
             "review": len(review), "dropped": dict(dropped), "log": log}
 
 
@@ -611,6 +667,9 @@ def publish(version):
     leaks = leak_scan(src)
     if leaks:
         raise RuntimeError("possible personal data, nothing published:\n" + "\n".join(leaks[:20]))
+    changed = check_checksums(src)
+    if changed:
+        raise RuntimeError(f"files changed since the build, nothing published: {changed}")
     DATA.mkdir(exist_ok=True)
     for f in sorted(DATA.rglob("*"), reverse=True):  # data/ only ever holds the latest release
         f.unlink() if f.is_file() else f.rmdir()
@@ -621,5 +680,7 @@ def publish(version):
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(f.read_bytes())
+    with open(src / "messages.jsonl", encoding="utf-8") as fh:
+        save_history([json.loads(line) for line in fh], version)  # the next version keeps these ids and splits
     (DATA / "VERSION").write_text(version + "\n", encoding="utf-8")
     return str(DATA)

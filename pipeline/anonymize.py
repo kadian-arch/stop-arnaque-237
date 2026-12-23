@@ -138,6 +138,8 @@ URL = re.compile(r"(?i)(?<![@\w.\-])((?:https?://|www\.)[^\s<>\"')\]]+|(?:[a-z0-
 
 
 def defang(url: str) -> str:
+    if re.fullmatch(r"[\w\-]+\.(?:Top|Me|Club|Link|Online|Shop|App|Info)", url):  # "2000F.Top 17/semaine": a sentence, not a site
+        return url
     u = re.sub(r"(?i)^http", "hxxp", url)
     if "://" in u:
         scheme, rest = u.split("://", 1)
@@ -160,6 +162,10 @@ def extract_domains(text: str) -> list:
 # ---------- names ----------
 # Operator messages print the counterparty as "FULL NAME (2376XXXXXXXX)".
 # Any case and single letters too: "MOKETSI FELICITAS N A (2376...)", "Abel Ndzi Mih (2376...)".
+# Operator receipts print the other person's name in capitals in fixed places: "withdrawn ... at JOHN MBAH on 2026-12-22",
+# "Cash in of 550 XAF to JOHN MBAH (2376...)". That place is a form, not a guess, so it is masked even in operator messages.
+RECEIPT_NAME = re.compile(r"\b(at|to|from|by|à|de|par|chez)\s+[A-ZÀ-Ý][A-ZÀ-Ý'\-]+(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'\-]+){1,4}"
+                          r"(?=\s*\(\s*\+?237|\s+(?:on|le)\s+\d{4}-\d{2}-\d{2})")
 NAME_BEFORE_PHONE = re.compile(r"\b([A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]*(?:\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]*){0,5})\s*(?=\(\s*(?:\+?237)?\s*[26]\d)")
 # ...and the name repeated after the number: "(237670000009 JANE ROE SAMPLE)"
 NAME_IN_PARENS = re.compile(r"(\(\s*\+?237\s*[26]\d{8})\s+[A-Za-zÀ-ÿ][^()\n]*\)")
@@ -173,10 +179,12 @@ NAME_AFTER_CUE = re.compile(
     r"((?:[A-ZÀ-Ý][a-zà-ÿ'\-]+|[A-ZÀ-Ý]{2,}[A-ZÀ-Ý'\-]*)(?:\s+(?:[A-ZÀ-Ý][a-zà-ÿ'\-]+|[A-ZÀ-Ý]{2,}[A-ZÀ-Ý'\-]*)){1,5})"
 )
 GREETING_NAME = re.compile(r"\b((?:Congratulations|Congrats|Dear|F[ée]licitations|Cher|Ch[èe]re|Hello|Bonjour|Hi)\s+)([A-ZÀ-Ý]{2,}(?:\s+[A-ZÀ-Ý]{2,}){0,3})(?![a-zà-ÿ])")
+# "1Go Njie! if you download and log into the New MoMoApp": the operator puts the customer's name before the "!"
+OFFER_NAME = re.compile(r"\b((?:1Go|Hi|Y'?ello)\s+)[A-ZÀ-Ý][A-Za-zÀ-ÿ'\-]+(?=!\s+if you download)")
 LEADING_NAME = re.compile(r"^([A-ZÀ-Ý]{2,}(?:\s+[A-ZÀ-Ý]{2,}){1,3})(?=\s*,)")
 # Words that look like names but are organisations, places or product names we keep.
 KEEP = {
-    "MTN", "ORANGE", "MOMO", "MOBILE", "MONEY", "CAMEROON", "CAMEROUN", "XAF", "FCFA", "CFA", "MTNC",
+    "MTN", "ORANGE", "MOMO", "MOBILE", "MOBIL", "MONEY", "CAMEROON", "CAMEROUN", "XAF", "FCFA", "CFA", "MTNC",
     "BUNDLES_FORFAITS", "CAMTEL", "NEXTTEL", "BEAC", "CNPS", "ANTIC", "MINFI", "MINFOPRA", "MINPOSTEL",
     "DGSN", "FNE", "CCAA", "WHATSAPP", "FACEBOOK", "TIKTOK", "GOOGLE", "PIN", "OTP", "SMS", "USSD",
     "BONUS", "QR", "API", "ID", "CNI", "BEPC", "BAC", "GCE", "OK", "NEW", "APP", "OM", "EXPRESS", "UNION",
@@ -190,7 +198,7 @@ KEEP = {
     "ECOBANK", "UBA", "AFRILAND", "BICEC", "SGC", "SCB", "CCA", "BANK", "BANQUE",
     "PACKAGE", "COMPTE", "EPARGNE", "ÉPARGNE", "FRAIS",
     # common words people write in capitals in group names and adverts
-    "YOUR", "SINGLE", "LIFE", "LOVE", "SPECIALIST", "ANTIDOTE", "THE", "AND", "FOR",
+    "PROTECTION", "INDIVIDUELLE", "YOUR", "SINGLE", "LIFE", "LOVE", "SPECIALIST", "ANTIDOTE", "THE", "AND", "FOR",
     # fake organisation names used as senders in lures (a signal, not a person)
     "AFRICA", "AFRIQUE", "DEVELOPMENT", "FOUNDATION", "FONDATION", "FUND", "FUNDS", "GRANT", "PROGRAM", "PROGRAMME",
 }
@@ -199,6 +207,18 @@ KEEP = {
 def _is_kept(phrase: str) -> bool:
     words = [w.strip("'-").upper() for w in phrase.split()]
     return all(w in KEEP for w in words) or any(w in KEEP for w in words[:1]) and len(words) <= 2
+
+
+def _title_case_line(m) -> bool:
+    """An advert headline writes Every Word In Capitals ("Need to Locate Someone or Recover a Lost Phone?"): there the
+    capitals after "to" are styling, not a name. Only when at least three other words of the line, of three letters or
+    more, are all capitalised; "Send it to John Mbah today" keeps its mask."""
+    text = m.string
+    start, end = text.rfind("\n", 0, m.start()) + 1, text.find("\n", m.end())
+    line = text[start:] if end < 0 else text[start:end]
+    rest = line.replace(m.group(2), " ")
+    words = [w for w in re.findall(r"[A-Za-zÀ-ÿ']+", rest) if len(w) >= 3]
+    return len(words) >= 3 and all(w[0].isupper() for w in words)
 
 
 def scrub_names(text: str, cue_names: bool = True) -> str:
@@ -210,10 +230,13 @@ def scrub_names(text: str, cue_names: bool = True) -> str:
     text = NAME_BEFORE_PHONE.sub(before_phone, text)
     # operators greet people by name in capitals: "Congratulations JOHN DOE Your...", "JOHN DOE, We have a surprise"
     text = GREETING_NAME.sub(lambda m: m.group(0) if _is_kept(m.group(2)) else m.group(1) + "[NAME]", text)
+    text = OFFER_NAME.sub(lambda m: m.group(1) + "[NAME]", text)
     text = LEADING_NAME.sub(lambda m: m.group(0) if _is_kept(m.group(1)) else "[NAME]", text)
 
     def after_cue(m):
-        return m.group(0) if _is_kept(m.group(2)) else m.group(1) + "[NAME]"
+        # "au sein de LA SONARA": French puts an article before an organisation, never before a person
+        article = m.group(2).split()[0].upper() in ("LA", "LES")
+        return m.group(0) if article or _is_kept(m.group(2)) or _title_case_line(m) else m.group(1) + "[NAME]"
     return NAME_AFTER_CUE.sub(after_cue, text) if cue_names else text
 
 
@@ -226,6 +249,7 @@ def anonymize_text(text, cue_names: bool = True):
         return text
     t = strip_invisible(str(text))
     t = TXN_LABELED.sub(lambda m: m.group(1) + "[TXN_ID]", t)
+    t = RECEIPT_NAME.sub(lambda m: m.group(1) + " [NAME]", t)  # operator receipts: always, cue_names or not
     t = scrub_names(t, cue_names)      # before phones: the name cue uses the phone as anchor
     t = INTL_PHONE.sub(lambda m: phone_token(m.group(0)), t)
     t = NANP_PHONE.sub(lambda m: phone_token("+1" + m.group(0)), t)

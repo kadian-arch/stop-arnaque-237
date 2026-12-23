@@ -1,3 +1,4 @@
+import json
 """Genuine operator messages (not scams), contributed by people who forwarded their own SMS.
 
 Input: raw/genuine/*.txt, one message per line, grouped under header lines such as
@@ -16,9 +17,10 @@ from pathlib import Path
 
 from . import anonymize as A
 from . import lang
+from .intake import genuine_records
 
 FIELDS = ["id", "label", "operator", "sender_shown", "line_type", "message_kind",
-          "message_text", "message_language", "times_seen", "source"]
+          "message_text", "message_language", "channel", "month", "times_seen", "source", "source_url"]
 
 HEADER = re.compile(r'^\s*From\s*(.*?)\s+on\s+(?:an?\s+)?(.*?)\s*;\s*"?(.*)$', re.I)
 
@@ -132,11 +134,26 @@ def build_genuine(raw: Path, log):
                 "operator": _operator(msg, sender or "") if _operator(msg, sender or "") != "unknown" else by_line.get((sender, ltype), net or "unknown"), "sender_shown": sender or "unknown",
                 "line_type": ltype, "message_kind": _kind(msg), "message_text": text,
                 "message_language": lang.detect(msg), "times_seen": 1, "source": "contributed",
+                "channel": "sms", "month": None, "source_url": None,
             }
-    images = [p for p in folder.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".heic")]
-    if images:
-        log.append(f"genuine: {len(images)} screenshot(s) in raw/genuine to transcribe into a .txt")
+    for rec in genuine_records(raw, _operator, _kind):
+        if rec["message_text"] in seen:
+            seen[rec["message_text"]]["times_seen"] += 1
+        else:
+            seen[rec["message_text"]] = rec
+    waiting = untranscribed(folder)
+    if waiting:
+        log.append(f"genuine: {len(waiting)} screenshot(s) in raw/genuine to transcribe into a .txt")
     return cap_templates(list(seen.values()), log)
+
+
+def untranscribed(folder: Path) -> list[Path]:
+    """Screenshots with no transcription yet. A folder is done when a .txt of the same name sits beside it;
+    loose screenshots are done once the OCR helper has read them (_ocr_screens.json)."""
+    read = set(json.loads((folder / "_ocr_screens.json").read_text(encoding="utf-8"))) if (folder / "_ocr_screens.json").exists() else set()
+    images = [p for p in folder.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".heic")]
+    done = lambda p: p.name in read or any(d.with_suffix(".txt").exists() for d in p.parents if d != folder and folder in d.parents)
+    return [p for p in images if not done(p)]
 
 
 MAX_PER_TEMPLATE = 3

@@ -93,6 +93,10 @@ class Language(unittest.TestCase):
         self.assertEqual(lang.detect("As e di hot for country, people na some bad egg this. He di post things for market place say e di sell phones"), "pidgin")
         self.assertEqual(lang.detect("Abeg I get some issue and I wish u fit share. This person na scammer wey d do online clothes delivery"), "pidgin")
         self.assertEqual(lang.detect("Plenty bonus! 1GB on the NewMoMoApp. Download, log in, make a transaction, then get 1GB valid"), "en")
+        # "don" after any subject marks a finished action, not only after a pronoun
+        self.assertEqual(lang.detect("Congratulations your scholarship don approve, abeg pay registration fee first before we send the money"), "pidgin")
+        self.assertEqual(lang.detect("Your concert ticket don ready, pay the confirmation fee now before the offer expire"), "pidgin")
+        self.assertEqual(lang.detect("The officers don their uniforms before the parade and you should be there at nine"), "en")
 
 
 @unittest.skipUnless(platform.system() == "Windows", "Windows OCR")

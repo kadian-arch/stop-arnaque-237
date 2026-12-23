@@ -20,7 +20,10 @@ PIDGIN = set("di dey na wey weh abeg sabi wetin una wuna oya comot chop pikin so
 PIDGIN_PHRASES = re.compile(
     r"\b(?:e|i|we|them|dem|you|u|yi|ei) (?:di|dey|don(?![’'t]))\b|\bna (?:so|weti|wetin|him|we)\b"
     r"|\bmake (?:we|you|u|e|i) \w|\bfor (?:country|ma|una)\b|\bwey (?:e|i|dey|di|d)\b|\bno (?:di|dey)\b"
-    r"|\bsend am\b|\bgive am\b|\bu fit\b")
+    r"|\bsend am\b|\bgive am\b|\bu fit\b"
+    # "don" marking a finished action after any subject ("your ticket don ready", "the money don enter"); English
+    # "to don" is followed by what is put on (the, a, his...), and "don't" is excluded above
+    r"|\b[a-z]+ don (?!the\b|a\b|an\b|his\b|her\b|their\b|my\b|your\b|its\b|our\b)[a-z]{3,}")
 
 
 def detect(text) -> str:

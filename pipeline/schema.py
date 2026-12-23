@@ -7,39 +7,75 @@ from . import taxonomy as T
 
 GENUINE_KINDS = ["money_received", "money_sent", "agent_cash_in", "agent_cash_out", "agent_withdrawal", "loan_offer", "agent_info",
                  "service_subscription", "account_notice", "security_tip", "bank_alert", "government_notice",
-                 "merchant_debit", "bill_payment", "loan_advance", "loan_repayment", "airtime_topup", "otp_code", "promo", "other"]
+                 "merchant_debit", "bill_payment", "loan_advance", "loan_repayment", "airtime_topup", "otp_code", "promo",
+                 "official_notice", "education_offer", "other"]
 
 V = {  # allowed values (lists may be empty; None is always allowed)
     "channel": T.CHANNELS, "channels": T.CHANNELS, "scam_types": list(T.SCAM_TYPES),
-    "message_language": T.LANGUAGES, "call_language": T.LANGUAGES, "sender_type": T.SENDER_TYPES,
+    "message_language": T.LANGUAGES, "language": T.LANGUAGES, "call_language": T.LANGUAGES, "sender_type": T.SENDER_TYPES,
     "caller_claimed": sorted(set(T.FORM_CALLER_CLAIM.values())), "caller_asked": T.REQUESTED_ACTIONS,
     "requested_actions": T.REQUESTED_ACTIONS, "call_end": sorted(set(T.FORM_CALL_END.values())),
     "outcome": T.OUTCOMES, "payment_rails": T.PAYMENT_RAILS, "actions_after": sorted(set(T.FORM_AFTER.values())),
     "region": T.REGIONS, "when": sorted(set(T.FORM_WHEN.values())), "would_use_tool": ["yes", "maybe", "no"],
     "text_origin": ["pasted", "screenshot", "reviewed", "retold"], "message_kind": GENUINE_KINDS,
-    "operator": ["mtn", "orange", "camtel", "nexttel", "bank", "government", "online_service", "partner_brand", "unknown"],
+    "operator": ["mtn", "orange", "camtel", "nexttel", "bank", "government", "online_service", "partner_brand", "company", "unknown"],
     "line_type": ["consumer", "merchant_agent", "unknown"], "label": ["scam", "not_scam"],
-    "text_type": ["verbatim", "retold", "receipt"], "split": ["train", "test"],
-    "origin": ["report", "public_alert", "social_post", "contributed"],
+    "text_type": ["verbatim", "retold", "example"], "split": ["train", "test"],
+    "origin": ["report", "public_alert", "social_post", "contributed", "public_notice", "example"],
+    "written_by": ["contributor", "awareness_page"],
 }
+
+def published(tables: dict) -> dict:
+    """The allowed values as a release publishes them: a kind of scam with no record in the release is not listed. A code
+    nobody can find an example of only misleads the reader, and it comes back the day a real case is documented."""
+    used = {t for rows in tables.values() for r in rows for t in (r.get("scam_types") or []) if isinstance(r, dict)}
+    return {**V, "scam_types": [t for t in V["scam_types"] if t in used]}
+
+
+def column_type(col: str, values) -> str:
+    """The kind of value a column holds, read from the data itself (as the UNSW-NB15 feature list gives each feature a
+    type), so the dictionary cannot claim a type the file does not have."""
+    import re as _re
+    seen = [v for v in values if v not in (None, "", [])]
+    if not seen:
+        return "text"
+    if all(isinstance(v, bool) for v in seen):
+        return "boolean"
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in seen):
+        return "integer"
+    if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in seen):
+        return "number"
+    if all(isinstance(v, list) for v in seen):
+        return "list of codes" if col in V else "list of text"
+    if all(isinstance(v, str) and _re.fullmatch(r"\d{4}-\d{2}", v) for v in seen):
+        return "month (YYYY-MM)"
+    if all(isinstance(v, str) and _re.fullmatch(r"\d{4}-\d{2}-\d{2}", v) for v in seen):
+        return "date (YYYY-MM-DD)"
+    if col in V:
+        return "category"
+    return "text"
+
 
 DOC = {
     "messages": {
-        "id": "Id of the row; the same id appears in the detail table it comes from (R- reports, A- public alerts, G- genuine messages).",
+        "id": "Id of the row; the same id appears in the detail table it comes from (R- reports, A- public alerts, G- genuine messages, E- examples).",
         "text": "The message, anonymized. Scam messages as received or as the person retold them; genuine messages as received.",
         "label": "scam or not_scam.",
         "scam_types": "Kind(s) of scam (codes in TAXONOMY.md). Empty for not_scam.",
         "multi_scam": "True when the person ticked 4 or more kinds, so the labels describe their experience rather than this one message.",
         "language": "Language of the text: en, fr, pidgin, mixed.",
         "channel": "How it arrived: sms, whatsapp, phone_call, social_media...",
-        "text_type": "verbatim: the message itself. retold: the person's own account of a call or chat, often quoting the scammer. receipt: the operator's receipt for money the person already sent to the scammer; it proves the loss but is not a message the scammer wrote.",
-        "origin": "report (sent to us by the person), public_alert (fact-checkers, institutions, news), social_post (public Facebook/Instagram post), contributed (genuine message shared by its receiver).",
-        "split": "Suggested train/test split (80/20). Messages with the same wording are always in the same split, so a model is never tested on a copy of what it trained on.",
+        "text_type": "verbatim: the message itself. retold: the person's own account of a call or chat, often quoting the scammer. example: written by somebody to show what such a message looks like; nobody received it.",
+        "origin": "report (sent to us by the person), public_alert (fact-checkers, institutions, news), social_post (public Facebook/Instagram post), contributed (genuine message shared by its receiver), public_notice (a genuine notice or warning published by an operator, bank, company or ministry), example (written as an illustration).",
+        "month": "Month the message was reported, received or published (YYYY-MM), when known.",
+        "wording_group": "Messages with nearly the same wording share this code. Keep a group together if you make your own split.",
+        "added_in": "Dataset version in which the message first appeared.",
+        "split": "Suggested train/test split (80/20). A wording_group is always on one side, so a model is never tested on a near-copy of what it trained on. Examples are in train only.",
     },
     "reports": {
         "id": "Stable id of the report (R-...).",
         "record_type": "Always 'report'.",
-        "source": "Where it came from: 'form' (the public form).",
+        "source": "form (the public form) or direct (given to the project without the form, so the questions about the person are empty).",
         "submitted_month": "Month the report was sent (YYYY-MM). Exact dates are not released.",
         "when": "When the scam happened, as the person chose it (this_week, this_month, last_6_months, earlier_2026, 2025, before_2025).",
         "channel": "How the scam reached the person.",
@@ -99,8 +135,21 @@ DOC = {
         "message_kind": "What the message is: money received or sent, cash-in, cash-out, bundle or merchant payment, loan advance or repayment, login code, promo.",
         "message_text": "The message, anonymized. Amounts and balances kept; names, numbers, accounts, ids and codes removed.",
         "message_language": "Language of the message.",
+        "channel": "How it arrived: sms, whatsapp, email, social_media, website_app.",
+        "month": "Month it was received or published (YYYY-MM), when known.",
+        "source_url": "For public notices: the page it was read from.",
         "times_seen": "How many contributed messages share this wording once amounts, dates and ids are blanked out. At most 3 examples of each wording are included.",
-        "source": "Always 'contributed': forwarded by people from their own phones, with their agreement.",
+        "source": "contributed (forwarded by people from their own phones, with their agreement) or public_notice (published by the sender or quoted in the press).",
+    },
+    "examples": {
+        "id": "Stable id of the example (E-...).",
+        "label": "scam or not_scam.",
+        "scam_types": "Kind(s) of scam, codes in TAXONOMY.md. Empty for not_scam.",
+        "message_text": "The text as written. Placeholders such as [NUMBER] stand where the writer left a gap or used a made-up value.",
+        "message_language": "Language of the text.",
+        "written_by": "contributor (a person in Cameroon writing the kind of message they know) or awareness_page (an example printed in a public awareness article).",
+        "source_url": "The awareness article, when there is one.",
+        "month": "Month it was written (YYYY-MM), when known.",
     },
     "scam_numbers": {
         "phone_id": "Keyed code of a scam number (prefix + code). The real number cannot be recovered.",
@@ -113,7 +162,7 @@ DOC = {
 }
 
 REQUIRED = {"messages": ["id", "text", "label", "split"], "reports": ["id"], "public_alerts": ["id", "summary", "scam_types"],
-            "genuine_messages": ["id", "message_text", "label"], "scam_numbers": ["phone_id"]}
+            "genuine_messages": ["id", "message_text", "label"], "examples": ["id", "message_text", "label", "written_by"], "scam_numbers": ["phone_id"]}
 
 
 def validate(tables: dict) -> list:

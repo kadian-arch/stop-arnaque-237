@@ -8,7 +8,7 @@
 
 An open dataset of real scam messages, calls and schemes reported by people in Cameroon: mobile money fraud, fake agents, fake jobs and scholarships, investment and Ponzi schemes, and more.
 
-**Status:** v1.0 released on 10 October 2026. Still collecting reports for the next version.
+**Status:** v2.0 released on 23 December 2026 (v1.0: 10 October 2026). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 Also on Hugging Face: https://huggingface.co/datasets/kadian-arch/stop-arnaque-237
 
@@ -16,13 +16,13 @@ Also on Hugging Face: https://huggingface.co/datasets/kadian-arch/stop-arnaque-2
 
 ## Why
 
-Official alerts about scams in Cameroon are scattered across ministry pages, news sites and fact-checkers. Most of them cover fake job ads and impersonated institutions. Of the 68 alerts collected from the four main public alert feeds (StopBlaBlaCam, 237 Check, PesaCheck, MINFI), only 4 describe the everyday mobile money tricks people meet on their phones: the "wrong number" transfer, the fake promo, the call asking you to type a code. Those mostly go unrecorded. This project collects them from the people who receive them and puts them next to the public alerts, in one structured, open place.
+Official alerts about scams in Cameroon are scattered across ministry pages, news sites and fact-checkers. Most of them cover fake job ads and impersonated institutions. Of the first 68 alerts collected from the four main public alert feeds (StopBlaBlaCam, 237 Check, PesaCheck, MINFI), only 4 describe the everyday mobile money tricks people meet on their phones: the "wrong number" transfer, the fake promo, the call asking you to type a code. Those mostly go unrecorded. This project collects them from the people who receive them and puts them next to the public alerts, in one structured, open place.
 
 ## What's in a release
 
 The latest release is in [`data/`](data/) (its version is in `data/VERSION`). Older versions are on the GitHub Releases page.
 
-**Start with `messages.csv`.** Every message in the dataset, one row each, labelled `scam` or `not_scam`, with the kind of scam, language, channel and a ready-made train/test split. Messages with the same wording always fall in the same split, so a model is never tested on a copy of what it learned from.
+**Start with `messages.csv`.** Every message in the dataset, one row each, labelled `scam` or `not_scam`, with the kind of scam, language, channel and a ready-made train/test split. Messages with nearly the same wording share a `wording_group` and always fall in the same split, so a model is never tested on a copy of what it learned from.
 
 | File | What it is |
 |---|---|
@@ -30,14 +30,18 @@ The latest release is in [`data/`](data/) (its version is in `data/VERSION`). Ol
 | `data_dictionary.csv` | what every column means and the values it can take |
 | `details/reports` | the full scam reports behind the messages: how it happened, what was asked, money lost, region |
 | `details/public_alerts` | scams documented by fact-checkers, institutions and news sites, or shown in public social media posts |
-| `details/genuine_messages` | the genuine messages with their sender, operator and kind (money received, promo, code...) |
+| `details/genuine_messages` | the genuine messages with their sender, operator and kind (money received, promo, code...), and official notices with a link to their source |
+| `details/examples` | scam and everyday messages written by contributors or awareness pages as illustrations; nobody received them |
 | `details/scam_numbers.csv` | scammer numbers (pseudonymized) and how often each appears |
 | `stats.json` | counts by label, scam type, channel, region and outcome |
+| `SHA256SUMS.txt` | checksum of every file, to verify a copy |
 | `stop_arnaque_237_<version>.xlsx` | all of the above in one Excel workbook |
 
 What makes it useful: real scam messages sit next to the genuine operator messages they imitate (MTN and Orange money alerts, promos, security tips), in English, French and Pidgin. A detector can learn to tell them apart instead of flagging every money message.
 
-Field meanings: [DATASHEET.md](DATASHEET.md). Codes: [TAXONOMY.md](TAXONOMY.md).
+Field meanings: [DATASHEET.md](DATASHEET.md). Codes: [TAXONOMY.md](TAXONOMY.md). How labels are decided: [LABELLING.md](LABELLING.md).
+
+To train on received messages only, drop the rows where `text_type` is `example`.
 
 ## Privacy
 
@@ -56,10 +60,12 @@ Everything from the raw form export to a release is one command, so every releas
 ```bash
 python -m pipeline pull                    # form submissions straight from Tally (needs TALLY_API_KEY in .env)
 python -m pipeline test                    # full test suite: anonymization, form import, file types, end-to-end privacy check
-python -m pipeline build --version v1.0    # raw/ -> release/v1.0/ (refused while any report awaits review)
-python -m pipeline publish v1.0            # leak-scan again, then copy release/v1.0/ into data/ for committing
+python -m pipeline build --version v2.0    # raw/ -> release/v2.0/ (refused while any report awaits review)
+python -m pipeline publish v2.0            # checksums and leak scan again, then copy release/v2.0/ into data/ for committing
 python -m pipeline taxonomy               # rewrite TAXONOMY.md from the code
-python -m pipeline huggingface v1.0 --repo-id owner/name   # dataset card + train/test files in release/hf/
+python -m pipeline huggingface v2.0 --repo-id owner/name   # dataset card + train/test files in release/hf/
+python -m pipeline annotate-sheet v2.0 --name A   # blank sheet for blind second labels
+python -m pipeline annotate-score v2.0     # agreement -> annotations/
 python -m pipeline.harvest                 # re-download the public alert sources
 ```
 
@@ -72,6 +78,9 @@ python -m pipeline.harvest                 # re-download the public alert source
 | `pipeline/lang.py` | tags each message en / fr / pidgin / mixed |
 | `pipeline/anonymize.py` | phones, names, IDs, emails, links |
 | `pipeline/genuine.py` | genuine operator messages contributed by people (the "not a scam" table) |
+| `pipeline/intake.py` | hand-written intake: longer genuine messages, notices, direct reports, examples |
+| `pipeline/splits.py` | groups near-copies, sets the train/test split, keeps the ids and splits of earlier versions |
+| `pipeline/annotate.py` | blind labelling sheets and Cohen's kappa |
 | `pipeline/schema.py` | meaning and allowed values of every column; checks run before any release |
 | `pipeline/hf.py` | builds the Hugging Face copy: dataset card, train/test files, detail tables |
 | `pipeline/docs.py` | generates TAXONOMY.md, so the codes and the documentation can't drift apart |
@@ -89,9 +98,9 @@ Some alerts come from public Facebook and Instagram posts where people shared a 
 
 ## How to cite
 
-> Kum, D. A. (2026). *Stop Arnaque 237: Cameroon Scam Reports Dataset* (Version 1.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.23287618
+> Kum, D. A. (2026). *Stop Arnaque 237: Cameroon Scam Reports Dataset* (Version 2.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.23287617
 
-To cite every version at once (it always resolves to the latest): https://doi.org/10.5281/zenodo.23287617. GitHub's "Cite this repository" button (right side of the repository page) gives the citation in BibTeX and APA.
+This DOI always resolves to the latest version. Each version also has its own DOI, listed on the Zenodo page (version 1.0: https://doi.org/10.5281/zenodo.23287618). GitHub's "Cite this repository" button (right side of the repository page) gives the citation in BibTeX and APA.
 
 ## Licence
 
@@ -103,7 +112,7 @@ Report a scam through the form, or see [CONTRIBUTING.md](CONTRIBUTING.md) for co
 
 ## Acknowledgements
 
-Data collection: Ticha Chelsey Neh Teneng. Thanks to everyone who reported a scam or shared their messages.
+Data collection: Ticha Chelsey Neh Teneng. Thanks to the contributors who wrote example messages and to everyone who reported a scam or shared their messages.
 
 ## Contact
 

@@ -52,3 +52,13 @@ class Genuine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Screenshots(unittest.TestCase):
+    def test_only_screenshots_without_a_transcription_are_reported(self):
+        from pipeline.genuine import untranscribed
+        root = Path(tempfile.mkdtemp())
+        (root / "chelsey").mkdir(); (root / "chelsey" / "a.png").write_bytes(b"x"); (root / "chelsey.txt").write_text("done")
+        (root / "loose").mkdir(); (root / "loose" / "b.jpeg").write_bytes(b"x"); (root / "loose" / "c.jpeg").write_bytes(b"x")
+        (root / "_ocr_screens.json").write_text('{"b.jpeg": "text"}')
+        self.assertEqual([p.name for p in untranscribed(root)], ["c.jpeg"])

@@ -7,8 +7,8 @@ import json
 import shutil
 from pathlib import Path
 
-DOI = "10.5281/zenodo.23287618"  # v1.0; update when a new version gets its own DOI
 CONCEPT_DOI = "10.5281/zenodo.23287617"  # all versions, always the latest
+DOIS = {"v1.0": "10.5281/zenodo.23287618"}  # add a version once Zenodo has given it one; until then the card cites CONCEPT_DOI
 REPO = "https://github.com/kadian-arch/stop-arnaque-237"
 
 CARD = """---
@@ -47,6 +47,8 @@ configs:
   data_files: details/public_alerts.parquet
 - config_name: genuine_messages
   data_files: details/genuine_messages.parquet
+- config_name: examples
+  data_files: details/examples.parquet
 - config_name: scam_numbers
   data_files: details/scam_numbers.parquet
 ---
@@ -57,7 +59,7 @@ Scam and genuine messages from Cameroon, labelled `scam` or `not_scam`, in Engli
 Real scam messages sit next to the genuine MTN and Orange messages they imitate (money alerts, promos, security tips),
 so a detector can learn to tell them apart instead of flagging every money message.
 
-Version {version}. Source, documentation and pipeline: {repo}. DOI of this version: https://doi.org/{doi} (all versions: https://doi.org/{concept})
+Version {version}. Source, documentation and pipeline: {repo}. DOI: https://doi.org/{doi} (all versions: https://doi.org/{concept}). What changed: {repo}/blob/main/CHANGELOG.md
 
 ## Load it
 
@@ -75,14 +77,19 @@ reports = load_dataset("{hf_id}", "reports")        # full scam reports behind t
 | `messages` (default) | {n_messages} ({n_train} train / {n_test} test) | one message, scam or genuine, labelled |
 | `reports` | {n_reports} | a scam reported by a person in Cameroon: what happened, what was asked, money lost, region |
 | `public_alerts` | {n_alerts} | a scam documented by fact-checkers, institutions or news sites, or shown in a public social media post |
-| `genuine_messages` | {n_genuine} | a real message (not a scam) with its sender, operator and kind |
+| `genuine_messages` | {n_genuine} | a real message (not a scam) with its sender, operator and kind, or an official notice with its source |
+| `examples` | {n_examples} | a scam or everyday message written as an illustration; nobody received it |
 | `scam_numbers` | {n_numbers} | a scammer number (pseudonymized) and how often it appears |
 
 `messages` columns: `id`, `text`, `label` (scam / not_scam), `scam_types`, `multi_scam`, `language` (en, fr, pidgin, mixed, unknown),
-`channel`, `text_type` (verbatim, or retold by the person), `origin` (report, public_alert, social_post, contributed) and `split`.
+`channel`, `text_type` (verbatim, retold by the person, or example), `origin` (report, public_alert, social_post, contributed, public_notice, example),
+`month`, `wording_group`, `split` and `added_in` (dataset version).
 
-The train/test split is keyed on the wording: near-identical messages always land in the same split, so a model is never
-tested on a copy of what it learned from. At most 3 messages with the same wording are included.
+Messages that share most of their text have the same `wording_group`, and a group is always in one split, so a model is never
+tested on a copy of what it learned from. At most 3 messages with the same wording are included. Written examples are in train
+only; to train on received messages alone, drop `text_type == "example"`.
+
+How labels are decided, and how far two independent labellers agree: LABELLING.md and annotations/ in the GitHub repository.
 
 Every column and allowed value: `data_dictionary.csv`. Scam type codes: TAXONOMY.md in the GitHub repository.
 
@@ -102,7 +109,8 @@ material and journalism. Not for identifying or contacting anyone. A number in t
 
 Small and growing. Early reports come mostly from the South West region and English-speaking groups. Amounts are self-reported.
 Public alerts over-represent fake job adverts, because that is what institutions publish about. Some report texts are the
-person's retelling rather than the original message (`text_type = retold`).
+person's retelling rather than the original message (`text_type = retold`). Genuine messages come mostly from a few MTN lines, and
+the only ones between private people are written examples, so measure false alarms on your own messages before relying on a model.
 
 ## Citation
 
@@ -148,9 +156,10 @@ def build_hf(root: Path, version: str, hf_id: str = "kadian-arch/stop-arnaque-23
 
     count = lambda p: pq.read_metadata(p).num_rows
     card = CARD.format(
-        version=version.lstrip("v"), repo=REPO, doi=DOI, concept=CONCEPT_DOI, hf_id=hf_id,
+        version=version.lstrip("v"), repo=REPO, doi=DOIS.get(version, CONCEPT_DOI), concept=CONCEPT_DOI, hf_id=hf_id,
         n_messages=table.num_rows, n_train=splits.count("train"), n_test=splits.count("test"),
         n_reports=count(src / "details" / "reports.parquet"), n_alerts=count(src / "details" / "public_alerts.parquet"),
+        n_examples=count(src / "details" / "examples.parquet"),
         n_genuine=count(src / "details" / "genuine_messages.parquet"), n_numbers=count(src / "details" / "scam_numbers.parquet"),
     )
     (out / "README.md").write_text(card, encoding="utf-8")
